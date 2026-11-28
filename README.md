@@ -8,7 +8,7 @@ and egui interface, packaged as a NativeActivity APK for sideloading on arm64 de
 | Upstream project | [`storytold/wordcraft`](https://github.com/storytold/wordcraft) — Apache-2.0 OR MIT |
 | Pinned commit | `5d658dc0` (upstream version `0.19.1`) |
 | Android package | `ai.storyteller.wordcraft` |
-| Published APK | `wordcraft-0.19.1-arm64-v8a-20261127.apk` — arm64-v8a, signed with a local test key (release **v0.19.1**, 2026-11-27) |
+| Published APK | `wordcraft-0.19.1-arm64-v8a-20261128.apk` — arm64-v8a, signed with a local test key (release **v2026.11.28**, 2026-11-28) |
 | APK sha256 | `5846e6deaae1c3e619ef6d28ac4dbf9bb75846d5642b0dcfbe29723f932774e9` |
 | Upstream files changed | 277 files: `Cargo.toml` + `Cargo.lock` (the winit patch source and the new crate's lock entry), `apps/wordcraft-android/` (14 files, resources included) and the whole `vendor/winit/` tree — see [`patches/`](patches/) |
 | Vendored crates | `vendor/winit/` — the pinned upstream fork plus the Android wheel/hover and physical-mouse fixes, copied in with the crate |

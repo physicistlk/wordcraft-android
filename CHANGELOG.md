@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-11-28 — Rebuilt and republished (physical-mouse right-click round)
+
+| | |
+|---|---|
+| APK | `wordcraft-0.19.1-arm64-v8a-20261128.apk` — sha256 `5846e6deaae1c3e619ef6d28ac4dbf9bb75846d5642b0dcfbe29723f932774e9` (built 2026-11-28, locally signed) |
+| Upstream pin | unchanged |
+| Package | `ai.storyteller.wordcraft` — versionName `0.19.1`, minSdk 26, targetSdk 35 |
+| ABI | `arm64-v8a` only |
+| ELF page alignment | `0x4000` (16 KB) — Android 16 compatible |
+
+### Changed
+- Rebuilt and republished so the current binary is easy to identify by date. No upstream
+  version change and no port source change: this APK is byte-identical to the previous build
+  and carries the same code, including the physical-mouse fix (an external mouse's right
+  button is a real secondary click; long-press-to-menu no longer applies to a mouse).
+
 ## v0.19.1 — 2026-11-27 (re-port to upstream v0.19.1)
 
 | | |
