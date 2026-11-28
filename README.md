@@ -123,10 +123,10 @@ Every port in this set is built from the same patched upstream tree and publishe
 release, which carries the signed `arm64-v8a` APK:
 
 - [cadcraft-android](https://github.com/physicistlk/cadcraft-android/releases/latest) — CadCraft 0.20.1
-- [deckcraft-android](https://github.com/physicistlk/deckcraft-android/releases/latest) — DeckCraft 0.18.1
+- [deckcraft-android](https://github.com/physicistlk/deckcraft-android/releases/latest) — DeckCraft 0.19.1
 - [gridcraft-android](https://github.com/physicistlk/gridcraft-android/releases/latest) — GridCraft 0.19.1
 - [lightcraft-android](https://github.com/physicistlk/lightcraft-android/releases/latest) — LightCraft 0.21.1
-- [pdfcraft-android](https://github.com/physicistlk/pdfcraft-android/releases/latest) — PdfCraft 0.21.1
+- [pdfcraft-android](https://github.com/physicistlk/pdfcraft-android/releases/latest) — PdfCraft 0.22.0
 - [photocraft-android](https://github.com/physicistlk/photocraft-android/releases/latest) — PhotoCraft 0.23.1
 - [vectorcraft-android](https://github.com/physicistlk/vectorcraft-android/releases/latest) — VectorCraft 0.24.1
 
