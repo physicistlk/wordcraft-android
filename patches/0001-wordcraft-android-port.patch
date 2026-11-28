@@ -1,8 +1,8 @@
 diff --git a/Cargo.lock b/Cargo.lock
-index 653ae11b..36aa1928 100644
+index 17f5d35e..56ec3da2 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
-@@ -6678,7 +6678,6 @@ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
+@@ -7194,7 +7194,6 @@ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
  [[package]]
  name = "winit"
  version = "0.30.13"
@@ -10,13 +10,13 @@ index 653ae11b..36aa1928 100644
  dependencies = [
   "ahash",
   "android-activity",
-@@ -6845,6 +6844,21 @@ dependencies = [
+@@ -7372,6 +7371,21 @@ dependencies = [
   "zbus",
  ]
  
 +[[package]]
 +name = "wordcraft-android"
-+version = "0.18.1"
++version = "0.19.1"
 +dependencies = [
 + "eframe",
 + "egui",
@@ -31,12 +31,12 @@ index 653ae11b..36aa1928 100644
 +
  [[package]]
  name = "wordcraft-cli"
- version = "0.18.1"
+ version = "0.19.1"
 diff --git a/Cargo.toml b/Cargo.toml
-index f6fa8c1f..9b0fd9e2 100644
+index 82d3f102..b4da68aa 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -149,4 +149,4 @@ egui_system_font_provider = { git = "https://github.com/storytold/egui.git", rev
+@@ -172,4 +172,4 @@ egui_system_font_provider = { git = "https://github.com/storytold/egui.git", rev
  eframe = { git = "https://github.com/storytold/egui.git", rev = "6d518fc799681571963842f95b55a6b68431b15a" }
  egui_demo_lib = { git = "https://github.com/storytold/egui.git", rev = "6d518fc799681571963842f95b55a6b68431b15a" }
  egui_inspection = { git = "https://github.com/storytold/egui.git", rev = "6d518fc799681571963842f95b55a6b68431b15a" }

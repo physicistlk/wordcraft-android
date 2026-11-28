@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.19.1 — 2026-11-27 (re-port to upstream v0.19.1)
+
+| | |
+|---|---|
+| APK | `wordcraft-0.19.1-arm64-v8a-20261127.apk` — sha256 `5846e6deaae1c3e619ef6d28ac4dbf9bb75846d5642b0dcfbe29723f932774e9` |
+| Built from | upstream `storytold/wordcraft` @ `5d658dc0` (v0.19.1) |
+| Package | `ai.storyteller.wordcraft` — versionName `0.19.1`, minSdk 26, targetSdk 35 |
+| ABI | `arm64-v8a` only |
+| Signature | local test key (Mode A); not an official WordCraft key |
+
+### Changed
+- Re-port to upstream v0.19.1 (major bump). Carried forward physical-mouse fix in vendor/winit. Patch regenerated with --binary.
+
 ## v0.18.1 — 2026-11-18 (physical mouse)
 
 | | |
