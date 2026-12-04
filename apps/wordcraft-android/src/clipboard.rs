@@ -32,12 +32,26 @@
 //! They are cheap (a handful of JNI calls, no allocation on the Java heap beyond the string), and
 //! only run on a clipboard gesture or when an app polls for Paste enablement.
 //!
+//! # The craft-libs backend
+//!
+//! [`AndroidClipboard`] is the [`ClipboardBackend`] the craft-ui runtime is installed with
+//! (`InstallSpec::clipboard`): the app's Copy, Cut, Paste and the ribbon's clipboard commands all
+//! go through `craft::platform::clipboard::Clipboard`, and this is where its bytes go. It is the
+//! same two JNI calls as [`text`] and [`set_text`], so there is one implementation of the
+//! platform side, not two.
+//!
 //! # Not here
 //!
 //! Pictures and HTML. `ClipData` can carry both (`newHtmlText`, `Uri` + `ContentResolver`), and
 //! some apps can consume them (WordCraft's formatted paste, DeckCraft's picture paste, PhotoCraft's
 //! image paste), but those need a format negotiation this module does not do yet: plain text is
-//! what every text field and every app's Paste command can take.
+//! what every text field and every app's Paste command can take. [`AndroidClipboard`] therefore
+//! answers `NoFormat` for a copy that carries no `text/plain` flavour (a picture copy), and
+//! `None` for images and copied files.
+
+use std::path::PathBuf;
+
+use craft::platform::clipboard::{ClipboardBackend, ClipboardError, ClipboardImage, Flavor, TEXT};
 
 #[cfg(target_os = "android")]
 use std::cell::RefCell;
@@ -173,6 +187,67 @@ fn publish_with(ctx: &egui::Context, mut write: impl FnMut(&str)) {
         if !text.is_empty() {
             write(&text);
         }
+    }
+}
+
+/// The system clipboard as the craft-ui runtime's [`ClipboardBackend`]: plain text only.
+///
+/// A copy writes the `text/plain` flavour (the first one, when an app offers several — WordCraft
+/// offers HTML and RTF too, and this backend holds neither) and answers its index; a copy with no
+/// text at all is [`ClipboardError::NoFormat`], which the app reports rather than pretending it
+/// copied. A paste reads `text/plain` and nothing else, and images and copied files are absent
+/// rather than faked, so Paste Special does not offer a format that would paste nothing.
+pub struct AndroidClipboard;
+
+impl AndroidClipboard {
+    pub fn new() -> Self {
+        Self
+    }
+}
+
+impl Default for AndroidClipboard {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl ClipboardBackend for AndroidClipboard {
+    fn write(&mut self, flavors: &[Flavor]) -> Result<usize, ClipboardError> {
+        let Some(index) = flavors.iter().position(|flavor| flavor.mime.as_ref() == TEXT) else {
+            return Err(ClipboardError::NoFormat);
+        };
+        set_text(&String::from_utf8_lossy(&flavors[index].data));
+        Ok(index)
+    }
+
+    fn read(&mut self, mimes: &[&str], limit: u64) -> Result<Option<Flavor>, ClipboardError> {
+        if !mimes.iter().any(|mime| *mime == TEXT) {
+            return Ok(None);
+        }
+        let Some(text) = text() else {
+            return Ok(None);
+        };
+        let flavor = Flavor::text(&text);
+        if flavor.data.len() as u64 > limit {
+            return Err(ClipboardError::TooLarge { limit });
+        }
+        Ok(Some(flavor))
+    }
+
+    /// No bitmap backend: `ClipData` can carry a `Uri`, which is not pixels.
+    fn read_image(&mut self, _limit: u64) -> Result<Option<ClipboardImage>, ClipboardError> {
+        Ok(None)
+    }
+
+    /// No file-list backend; `text/uri-list` is not written or read here.
+    fn read_files(&mut self, _limit: usize) -> Result<Option<Vec<PathBuf>>, ClipboardError> {
+        Ok(None)
+    }
+
+    /// Asked a few times a second for Paste enablement, so it reads only when text is what is
+    /// being asked about — a picture or file-list probe costs nothing.
+    fn has(&mut self, mimes: &[&str]) -> bool {
+        mimes.iter().any(|mime| *mime == TEXT) && text().is_some()
     }
 }
 

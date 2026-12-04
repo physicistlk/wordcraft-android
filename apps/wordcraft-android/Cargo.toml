@@ -21,6 +21,12 @@ crate-type = ["cdylib"]
 # The system clipboard (`src/clipboard.rs`) is a JNI call to `ClipboardManager`; jni 0.22 is the
 # version android-activity itself depends on, so this unifies rather than compiling a second layer.
 jni = "0.22"
+# The host file service this shell supplies (`src/files.rs`) and the craft-ui runtime it installs
+# (`src/lib.rs`): `craft::host::{Files, PickRequest}`, `craft::platform::clipboard`,
+# `craft::ui::shell::embed`. `craft-host` is a non-optional part of the facade; `platform-clipboard`
+# is what turns on `craft::platform::clipboard` (it is not a default feature, and the desktop app
+# is what normally asks for `platform-clipboard-system` — `arboard`, which has no Android build).
+craft = { workspace = true, features = ["ui", "platform", "platform-clipboard", "window"] }
 wordcraft-doc = { workspace = true }
 wordcraft-engine = { workspace = true }
 wordcraft-ui-egui = { workspace = true }

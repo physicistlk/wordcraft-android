@@ -1,5 +1,42 @@
 # Changelog
 
+## 2026-12-04 — Upstream 0.20.0 (craft framework)
+
+| | |
+|---|---|
+| APK | `wordcraft-0.20.0-arm64-v8a-20261204.apk` — sha256 `5080cc5b4015826ff6c29bd80db2d24e3959cb42e7d57ff06843e8ae3cb0f303` (built 2026-12-04, locally signed) |
+| Upstream pin | `72798d3d` — tag `v0.20.0` |
+| Package | `ai.storyteller.wordcraft` — versionName `0.20.0`, versionCode `16782336`, minSdk 26, targetSdk 35 |
+| ABI | `arm64-v8a` only |
+| ELF page alignment | `0x4000` (16 KB) — Android 16 compatible |
+
+### Changed
+- Re-ported to upstream `0.20.0` (major bump). WordCraft replaced its own window plumbing with the
+  craft framework, so the shell was rewired rather than adjusted:
+  - `WordApp` is no longer an `eframe::App`. The shell now drives it the way the desktop shell does:
+    `embed::before_input` / `app.logic` + `embed::logic(close_decision)` / `embed::before_ui` +
+    `app.ui`.
+  - The craft-ui runtime is installed once in `app_creator` with `craft::ui::shell::embed::install`,
+    the app's own `app_id`, and a text `ClipboardBackend`. Without it the window paints from default
+    state and every tap fires a command nothing handles.
+  - File dialogs moved from `Services::file_dialog` to `craft::host::Files`. The new
+    `src/files.rs` implements the trait over the existing in-app picker; Save answers are
+    `Picked::Saved`, so Save As records the file.
+- Two lines added to the upstream tree to keep `rfd` off Android: `craft`'s `dialogs` feature is now
+  desktop-only in `crates/ui-egui/Cargo.toml`, and the one use of `craft::dialogs::ui` in
+  `file_dialogs.rs` has an Android arm. `rfd` 0.17 has no Android backend, and the build failed in it
+  with twelve `FolderPickerDialogImpl`/`FileSaveDialogImpl`/`MessageDialogImpl` errors.
+- Vendored winit moved from `storytold/winit@a517b384` to `@3fd7ae64`; its Android backend is
+  byte-identical between the two revs, so the touch/mouse patch is unchanged.
+
+### Verified
+- `cargo check -p wordcraft-android --target aarch64-linux-android` — clean.
+- The regenerated patch applies to a pristine `v0.20.0` tree plus this repository's `apps/` and
+  `vendor/`.
+- APK: `aapt2` reports `ai.storyteller.wordcraft` 0.20.0 / 16782336 and `native-code: 'arm64-v8a'`;
+  `apksigner` verifies v2 + v3; every LOAD segment is 16 KB aligned; `android_main` and
+  `ANativeActivity_onCreate` are exported; the manifest's `lib_name` is `wordcraft`.
+
 ## 2026-11-28 — Rebuilt and republished (physical-mouse right-click round)
 
 | | |

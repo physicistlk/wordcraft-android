@@ -6,9 +6,9 @@
 //! A shell around the *unmodified* WordCraft crates — `wordcraft-engine` (the document model,
 //! the command registry, file formats) and `wordcraft-ui-egui` (the ribbon, rulers, panes,
 //! Backstage and every dialog). Nothing in those crates is patched. This crate supplies only
-//! what `apps/wordcraft` would normally supply: the [`Services`] implementation, the
-//! preferences file, the window options and the entry point. The same shape the PhotoCraft and
-//! VectorCraft ports used.
+//! what `apps/wordcraft` would normally supply: the host's file service ([`files`]), the craft-ui
+//! runtime install, the clipboard backend ([`clipboard`]), the preferences file, the window
+//! options and the entry point. The same shape the PhotoCraft and VectorCraft ports used.
 //!
 //! # Why a separate crate, and not a feature on `apps/wordcraft`
 //!
@@ -19,11 +19,17 @@
 //! `rfd` fails the same way with `the trait bound FileDialog: FilePickerDialogImpl is not
 //! satisfied`.
 //!
-//! `wordcraft_ui_egui::Services` is a plain struct of `Option<Box<dyn Fn…>>` fields that derives
-//! `Default`, so the fix is not to patch the app but to build a platform that supplies what it
-//! can and omits the rest — which is exactly what `Services` was shaped for. Its `ui-egui` is
-//! Android-clean: `cargo check -p wordcraft-ui-egui --target aarch64-linux-android` passes with
-//! no changes.
+//! WordCraft 0.20 reaches the platform through craft-libs rather than through `Services`: file
+//! dialogs are `craft::host::Files` (this crate supplies [`files::AndroidFiles`], the in-app
+//! picker), the clipboard is `craft::platform::clipboard::ClipboardBackend` (this crate supplies
+//! [`clipboard::AndroidClipboard`], JNI over `ClipboardManager`), and the interface runs on the
+//! craft-ui runtime, which the `app_creator` installs exactly as the desktop shell does.
+//! `Services` is `Default` here: what is left in it (printing, the web hooks) has no Android
+//! implementation. `WordApp` no longer implements `eframe::App` either, so [`Shell`] drives it
+//! through its inherent methods and the runtime's `embed` hooks, the desktop's sequence.
+//!
+//! Its `ui-egui` is Android-clean: `cargo check -p wordcraft-ui-egui --target
+//! aarch64-linux-android` passes with no changes.
 //!
 //! # Feature notes
 //!
@@ -39,22 +45,23 @@
 //!
 //! Honest gaps, not oversights:
 //!
-//! - **File dialogs are drawn by the app itself** ([`file_picker`]). WordCraft's `Services`
-//!   already has the asynchronous seam for exactly this (`file_dialog`, a request whose answer
-//!   arrives later through a channel — the desktop shell uses it so the window never freezes),
-//!   so Open, Save As, Export, Insert Picture and the mail-merge recipient list all work: the
+//! - **File dialogs are drawn by this crate** ([`file_picker`]). WordCraft asks its host for a
+//!   pick (`craft::host::Files`, a ticket whose answer arrives later — the desktop shell backs it
+//!   with the system panels), and [`files::AndroidFiles`] answers it with the in-app picker, so
+//!   Open, Save As, Export, Insert Picture and the mail-merge recipient list all work: the
 //!   picker browses the app's own folder with no permission at all, and offers a shared-storage
 //!   root only when it can actually read it. Android's *own* picker is still future work: the
 //!   Storage Access Framework needs `startActivityForResult`, which `android-activity` 0.6 does
 //!   not expose.
-//! - **No system clipboard.** `arboard` has no Android backend, so `clipboard_picture` stays
-//!   `None`: Paste still handles text through egui, but a picture copied in another app is not
-//!   offered.
-//! - **No system print.** `print` stays `None`, so File ▸ Print has nowhere to hand the PDF.
+//! - **The system clipboard is text only.** [`clipboard::AndroidClipboard`] is the runtime's
+//!   backend: Copy, Cut and Paste work with other apps for plain text, and a picture copied in
+//!   another app is not offered (paste a picture is not implemented), nor is HTML/RTF.
+//! - **No system print.** `Services::print` stays `None`, so File ▸ Print has nowhere to hand the
+//!   PDF.
 //! - **No stylus pressure or tilt.** A pen degrades to ordinary touch; Android does expose both
 //!   on `MotionEvent`, so a backend is writable, but it does not exist yet.
-//! - **No system title bar.** `integrated_titlebar` is left off, so the app keeps its own title
-//!   bar with the Quick Access Toolbar and ribbon — which is what the tablet shows, fullscreen.
+//! - **No system title bar.** The app keeps its own title bar with the Quick Access Toolbar and
+//!   ribbon — which is what the tablet shows, fullscreen.
 //! - **No second native window.** Upstream 0.12 turned View › Window › New Window into an egui
 //!   viewport, and winit's Android backend has one native window per Activity. The in-app
 //!   multi-document window list (View › Switch Windows) still works inside this Activity.
@@ -64,15 +71,16 @@
 //! system font folder at all.
 
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::Receiver;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use wordcraft_engine::Session;
-use wordcraft_ui_egui::{FileDialogAnswer, FileDialogRequest, Services, UiState, WordApp, open_filters};
+use wordcraft_ui_egui::prefs::Prefs;
+use wordcraft_ui_egui::{Services, WordApp};
 
 mod clipboard;
 mod file_picker;
+mod files;
 mod intents;
 mod modifiers;
 mod prefs_watch;
@@ -94,17 +102,26 @@ fn prefs_file() -> Option<PathBuf> {
 
 /// Mirrors the desktop `load_prefs`.
 ///
-/// The restored window geometry is dropped: there is no OS window to move on Android, and the
-/// desktop shell is what tracks it (`WindowGeometry::track`) — keeping a stale rectangle would
-/// only feed the "cascade a new window" arithmetic.
+/// The desktop's settings store also restores window geometry (`WindowGeometry::track`); there is
+/// no OS window to move on Android and no restore store here, so only the `Prefs` are applied.
 fn load_prefs(app: &mut WordApp) {
     if let Some(p) = prefs_file()
         && let Ok(bytes) = std::fs::read(&p)
-        && let Ok(ui) = serde_json::from_slice::<UiState>(&bytes)
+        && let Ok(ui) = serde_json::from_slice::<Prefs>(&bytes)
     {
         app.apply_prefs(ui);
     }
-    app.ui.window = None;
+}
+
+/// The interface language the saved preferences ask for, else the default (`Lang::from_pref`
+/// falls back to the system's language). Read before the app exists, because the runtime's fonts
+/// are installed with it.
+fn saved_language() -> String {
+    prefs_file()
+        .and_then(|p| std::fs::read(p).ok())
+        .and_then(|bytes| serde_json::from_slice::<Prefs>(&bytes).ok())
+        .map(|ui| ui.language)
+        .unwrap_or_default()
 }
 
 /// How often the preferences are looked at; a change is written at the next look. Short enough
@@ -115,85 +132,6 @@ const PREFS_EVERY: Duration = Duration::from_secs(2);
 /// the recent-documents list lives.
 fn prefs_bytes(app: &WordApp) -> Vec<u8> {
     serde_json::to_vec_pretty(&app.prefs()).unwrap_or_default()
-}
-
-/// The file types Open offers, as on the desktop: pictures for Insert/Change Picture, recipient
-/// lists for Select Recipients ▸ Use an Existing List…, documents otherwise.
-///
-/// The desktop's trailing "All files" filter (`&["*"]`) is dropped: it is a wildcard the picker
-/// has nothing to match against, and listing every file on a tablet's shared storage to sort
-/// through is worse than the filter.
-fn open_extensions(purpose: &str) -> Option<Vec<String>> {
-    // The app's own filters, so a new format the app learns to open is offered here too. A `*`
-    // entry means "any file"; the picker filters by extension, so it is dropped.
-    let exts: Vec<String> = open_filters(purpose)
-        .iter()
-        .flat_map(|(_, list)| list.iter().filter(|e| **e != "*").map(|e| (*e).to_string()))
-        .collect();
-    (!exts.is_empty()).then_some(exts)
-}
-
-/// The `Services::file_dialog` hook: what the desktop shell fills with `rfd::AsyncFileDialog`.
-///
-/// WordCraft asks for a dialog by sending a [`FileDialogRequest`] and gets a `Receiver` back; it
-/// polls that once a frame in [`WordApp::logic`] and finishes what the dialog was for when the
-/// paths arrive (open the document, write it and carry on with the pending New/Open/Close,
-/// export, insert the picture, load the recipients, add fonts). An empty list means cancelled;
-/// `Err` makes the app show its own built-in file browser.
-///
-/// That is the same asynchronous contract the picker keeps, so the two are bridged with one
-/// waiting thread: the picker answers `Vec<PathBuf>`, and the thread turns it into the
-/// `FileDialogAnswer` the app is polling for. One thread per pick, and it ends with the request.
-fn file_dialog(req: FileDialogRequest) -> Receiver<FileDialogAnswer> {
-    let (kind, title, extensions, suggested, start) = match req {
-        FileDialogRequest::Open { purpose } => {
-            (file_picker::Kind::Open, "Open \u{2014} Android", open_extensions(&purpose), None, None)
-        }
-        FileDialogRequest::OpenMany { purpose } => {
-            (file_picker::Kind::OpenMany, "Open \u{2014} Android", open_extensions(&purpose), None, None)
-        }
-        FileDialogRequest::Save { name, dir } => {
-            (file_picker::Kind::Save, "Save As \u{2014} Android", None, Some(name), dir)
-        }
-    };
-    let paths = file_picker::request(kind, title, extensions, suggested, start);
-    let (answer, rx) = std::sync::mpsc::channel();
-    let reply = answer.clone();
-    let waiting = std::thread::Builder::new().name("file dialog".into()).spawn(move || {
-        let picked = paths.recv().unwrap_or_default();
-        // An empty answer is how the app reads "cancelled"; `Err` would make it fall back to its
-        // own built-in browser, which this picker replaces.
-        let paths = picked.iter().map(|p| p.to_string_lossy().into_owned()).collect();
-        let _ = reply.send(Ok(paths));
-    });
-    if let Err(e) = waiting {
-        // Tell the app no host dialog could be shown, so it offers its own browser instead of
-        // behaving as if the user had cancelled.
-        let _ = answer.send(Err(format!("couldn't start the file-dialog thread: {e}")));
-    }
-    rx
-}
-
-/// The platform-neutral half of the desktop `services()`.
-///
-/// `file_dialog` carries the whole Open/Save As/Export/Insert-Picture path; everything else the
-/// desktop fills — `pick_open`/`pick_save` (the blocking dialogs), the web `open_async`/`inbox`/
-/// `download`, `print` and the clipboard — is deliberately left out. Leaving `pick_open` and
-/// `pick_save` out is what makes the app use `file_dialog` instead of a blocking dialog, and
-/// leaving `download` out is what makes File ▸ Save fall through to Save As rather than looking
-/// for a browser to hand bytes to.
-///
-/// What it supplies is the in-app file picker. The host build has the same services, so
-/// `cargo check` (and `cargo clippy`, and the lint pass in CI) sees every platform-independent
-/// part of this crate.
-fn android_services() -> Services {
-    Services {
-        file_dialog: Some(Box::new(file_dialog)),
-        // The ribbon and context-menu Paste read the clipboard through this; the keyboard
-        // shortcut arrives as `Event::Paste` instead (see `clipboard`).
-        clipboard_text: Some(Box::new(clipboard::text)),
-        ..Default::default()
-    }
 }
 
 /// A minimal file logger, so a sideloaded APK leaves a readable trace.
@@ -277,12 +215,33 @@ pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
         "WordCraft",
         options,
         Box::new(|cc| {
-            let mut app = WordApp::new(Session::new(wordcraft_doc::Document::new()), android_services());
+            // Install the craft-ui runtime, exactly as the desktop shell's `app_creator` does.
+            // The runtime holds the command registry, the window system and the per-frame
+            // `FrameInput`/`FrameOutput`; without it the UI still paints (its widgets read default
+            // state) but every click and tap fires a command nothing handles, which reads on a
+            // tablet as "the UI does not respond to touch". `ShellInfo::default()` and
+            // `SystemWindows` are the pair the sibling ports install off the desktop.
+            let lang = wordcraft_ui_egui::i18n::Lang::from_pref(&saved_language());
+            let spec = craft::ui::InstallSpec::new(
+                craft::host::target::ShellInfo::default(),
+                Arc::new(craft::window::system::SystemWindows),
+            )
+            .app_id(wordcraft_ui_egui::os_window::app_id())
+            // The runtime's clipboard: the JNI bridge in `clipboard` (text only).
+            .clipboard(craft::platform::clipboard::Clipboard::new(clipboard::AndroidClipboard::new()));
+            craft::ui::shell::embed::install(&cc.egui_ctx, spec, &wordcraft_ui_egui::ui_fonts(lang))
+                .map_err(|e| format!("the craft-ui runtime could not be installed: {e}"))?;
+            // The file service is ours (the picker this crate draws); the clipboard is the
+            // platform's; `Services` is the default because what is left in it (printing, the web
+            // hooks) has no Android implementation.
+            let host = Arc::new(
+                craft::host::Host::builder(wordcraft_ui_egui::APP)
+                    .i18n(wordcraft_ui_egui::i18n::catalogs())
+                    .files(Arc::new(files::AndroidFiles::new()))
+                    .build(),
+            );
+            let mut app = WordApp::new(Session::new(wordcraft_doc::Document::new()), Services::default()).with_host(host);
             load_prefs(&mut app);
-            // No caption buttons: the app draws its own title bar (Quick Access Toolbar, ribbon).
-            // `integrated_titlebar` is the macOS switch that leaves room for the traffic lights
-            // inside that bar; on Android nothing draws them, so it stays off.
-            app.integrated_titlebar = false;
             if let Some(rs) = &cc.wgpu_render_state {
                 let info = rs.adapter.get_info();
                 log::info!("wgpu adapter: {info:?}");
@@ -310,9 +269,11 @@ pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
 /// Wraps the real app so the platform can act on the frame around it — here, ending the process
 /// when File ▸ Exit was chosen.
 ///
-/// The same shape as the desktop shell (`apps/wordcraft/src/main.rs`) and the web build:
-/// `WordApp` stays untouched and the platform-specific layer hangs off the outside. Every method
-/// is forwarded, so the app sees no difference.
+/// The same shape as the desktop shell (`apps/wordcraft/src/main.rs`): `WordApp` stays untouched
+/// and the platform-specific layer hangs off the outside. `WordApp` is not an `eframe::App` any
+/// more — it has inherent `frame_input`, `logic`, `ui` and `close_decision` — so each method here
+/// runs the desktop's sequence: the platform's own input work, then the app, then the runtime's
+/// `embed` hook, in the order `App::before_input`/`logic_pass`/`ui_pass` use.
 struct Shell {
     inner: WordApp,
     /// Modifier keys, tracked here because the platform never reports them: winit's Android
@@ -383,6 +344,9 @@ impl eframe::App for Shell {
             let bytes = prefs_bytes(&self.inner);
             self.prefs.store(&bytes);
         }
+        // The runtime's close path, after the app's logic and before the quit below: the app's
+        // `close_decision` holds the close while a "save changes?" prompt is open.
+        craft::ui::shell::embed::logic(ctx, || self.inner.close_decision());
         self.quit_if_asked(ctx);
     }
 
@@ -413,10 +377,15 @@ impl eframe::App for Shell {
         // the backend never reports Modifiers, so they are still ordinary key presses here (see
         // `clipboard::shortcuts`).
         clipboard::shortcuts(raw);
-        self.inner.raw_input_hook(ctx, raw);
+        // And last, the runtime: it hands the app what it accumulated since the last frame (fired
+        // commands, announcements) and keeps the input the app gives back, exactly as the desktop
+        // shell does.
+        craft::ui::shell::embed::before_input(ctx, |out| self.inner.frame_input(out));
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        // First, so the runtime has the root's native window and its monitor before any pass.
+        craft::ui::shell::embed::before_ui(ui.ctx(), frame);
         self.inner.ui(ui);
         // After the app, so the picker floats above the ribbon and the page.
         file_picker::draw(ui.ctx());

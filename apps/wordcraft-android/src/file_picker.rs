@@ -19,9 +19,9 @@
 //!
 //! Shape per app:
 //!
-//! - `Services::file_dialog(req) -> Receiver<FileDialogAnswer>` (WordCraft, this
-//!   crate's `FileDialogRequest`): answer `Ok(paths)`, empty for cancelled, or `Err` when no
-//!   host dialog could be shown.
+//! - `craft::host::Files` (WordCraft 0.20, this crate's `files::AndroidFiles`):
+//!   [`request`] answers the ticket's channel; an empty list is cancelled, and a Save
+//!   answer is `Picked::Saved` so the app learns where the document went.
 //! - `Services::pick_save_async(name) -> Receiver<Option<String>>` (GridCraft,
 //!   DeckCraft): the same, for Save As and the exports. Without it the app is
 //!   handed only finished bytes and never learns where they went.

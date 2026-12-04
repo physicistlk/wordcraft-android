@@ -1,13 +1,70 @@
 # Port notes — WordCraft on Android
 
 Upstream: [`storytold/wordcraft`](https://github.com/storytold/wordcraft) @
-`2be33e6d` (v0.13.2)
-Published APK: `wordcraft-0.12.0-arm64-v8a-20261028.apk`
+`72798d3d` (v0.20.0)
+Published APK: `wordcraft-0.20.0-arm64-v8a-20261204.apk`
 
-The port is `apps/wordcraft-android/` plus a vendored, patched winit. Since 0.12.0 it changes **one
+The port is `apps/wordcraft-android/` plus a vendored, patched winit. Up to 0.19.1 it changed **one
 tracked upstream file** — the workspace `Cargo.toml` line that selects winit from the vendor
-directory — and no application source. Everything below is the edit log: what was wrong, why, what
-changed, how far it was checked.
+directory — and no application source. 0.20.0 adds two more (see below): `crates/ui-egui/Cargo.toml`
+and `crates/ui-egui/src/file_dialogs.rs`, both needed to keep `rfd` off Android. Everything below is
+the edit log: what was wrong, why, what changed, how far it was checked.
+
+## 2026-12-04 — Re-port to upstream 0.20.0 (craft framework)
+
+0.20.0 replaces WordCraft's own window plumbing with the craft framework, so the shell had to be
+rewired rather than adjusted. Four things broke, and one upstream dependency had to be kept off
+Android.
+
+### `WordApp` is no longer an `eframe::App`
+
+The desktop now wraps it in its own `App` (`apps/wordcraft/src/main.rs`) that drives the craft-ui
+runtime explicitly, and the Android shell does the same:
+
+- `raw_input_hook` → the existing modifier/touch/back-key work, then
+  `craft::ui::shell::embed::before_input(ctx, |out| app.frame_input(out))`.
+- `logic` → launch intents and the prefs writer, then `app.logic(ctx)`, then
+  `embed::logic(ctx, || app.close_decision())`.
+- `ui` → `embed::before_ui(ui.ctx(), frame)` first, then `app.ui(ui)`, then the picker and clipboard
+  paint hooks.
+
+### The runtime must be installed, or nothing responds
+
+`embed::install` is called once in `app_creator`, with the app's own `app_id` and the
+`ShellInfo`/`SystemWindows` pair the other ports use. Without it the window paints from default state
+and every tap fires a command nothing handles — exactly the bug fixed in the PdfCraft and VectorCraft
+ports on the same day. This is a *port* bug, not an upstream one: the desktop shell has always
+called `install`.
+
+### `Services` lost `file_dialog` and `clipboard_text`
+
+Files now go through `craft::host::Files`, and the clipboard through
+`craft::platform::clipboard::ClipboardBackend`. `src/files.rs` (new) implements the trait over the
+existing in-app picker — `pick`/`save` queue the dialog and return a `PickId`, `take_answer` and
+`pending_pick` collect the answer, reads and writes are ordinary `std::fs`. Save answers are
+`Picked::Saved { path, file_type: None }` rather than `Paths`, so that Save As actually records the
+file. `src/clipboard.rs` gained a text-only `AndroidClipboard` backend over the JNI helpers that were
+already there.
+
+### `rfd` reached Android through `craft`'s `dialogs` feature
+
+`crates/ui-egui/Cargo.toml` enabled `craft`'s `dialogs` feature for every non-wasm target, and
+`craft-dialogs` depends on `rfd` unconditionally. `rfd` 0.17 has no Android backend at all
+(`backend.rs` names linux/BSD, macOS, Windows and wasm only), so the build died in `rfd` with
+`the trait bound FileDialog: FolderPickerDialogImpl is not satisfied` — twelve errors, none in this
+port's code. The fix is two lines in the upstream tree: `dialogs` moves to a
+`cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))` block, and the one use of
+`craft::dialogs::ui::UnavailableWords` in `file_dialogs.rs` gets an Android arm that formats the
+reason directly, as the wasm arm already did. (Note `target_os = "android"`: `target_arch` is
+`aarch64` there, so a `target_arch = "android"` cfg silently never matches.)
+
+### Verified
+
+- `cargo check -p wordcraft-android --target aarch64-linux-android` — clean, only the pre-existing
+  `intents.rs` unused-share-helper warnings.
+- The regenerated patch applies to a pristine `v0.20.0` tree plus this repo's `apps/` and `vendor/`.
+- The vendored winit moved from `storytold/winit@a517b384` to `@3fd7ae64`; its Android backend is
+  byte-identical between the two revs, so the port's touch/mouse patch carried over unchanged.
 
 ## 2026-10-30 — Trackpad wheel + pen hover (already in the vendored winit)
 

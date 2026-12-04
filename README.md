@@ -6,13 +6,13 @@ and egui interface, packaged as a NativeActivity APK for sideloading on arm64 de
 | | |
 |---|---|
 | Upstream project | [`storytold/wordcraft`](https://github.com/storytold/wordcraft) — Apache-2.0 OR MIT |
-| Pinned commit | `5d658dc0` (upstream version `0.19.1`) |
+| Pinned commit | `72798d3d` (upstream version `0.20.0`) |
 | Android package | `ai.storyteller.wordcraft` |
-| Published APK | `wordcraft-0.19.1-arm64-v8a-20261128.apk` — arm64-v8a, signed with a local test key (release **v2026.11.28**, 2026-11-28) |
-| APK sha256 | `5846e6deaae1c3e619ef6d28ac4dbf9bb75846d5642b0dcfbe29723f932774e9` |
-| Upstream files changed | 277 files: `Cargo.toml` + `Cargo.lock` (the winit patch source and the new crate's lock entry), `apps/wordcraft-android/` (14 files, resources included) and the whole `vendor/winit/` tree — see [`patches/`](patches/) |
+| Published APK | `wordcraft-0.20.0-arm64-v8a-20261204.apk` — 68.2 MiB, arm64-v8a, signed with a local test key (release **v0.20.0**, 2026-12-04) |
+| APK sha256 | `5080cc5b4015826ff6c29bd80db2d24e3959cb42e7d57ff06843e8ae3cb0f303` |
+| Upstream files changed | 4 tracked files — `Cargo.toml` (winit from the vendor directory), `Cargo.lock`, and in `crates/ui-egui/`: `Cargo.toml` and `src/file_dialogs.rs` (keep `rfd` off Android) — plus `apps/wordcraft-android/` and the whole `vendor/winit/` tree, which are shipped as directories rather than in the patch. See [`patches/`](patches/) |
 | Vendored crates | `vendor/winit/` — the pinned upstream fork plus the Android wheel/hover and physical-mouse fixes, copied in with the crate |
-| New port crate | `apps/wordcraft-android/` — the shell crate plus resources |
+| New port crate | `apps/wordcraft-android/` — 2,534 lines of Rust in 8 files plus resources |
 
 ## What this repository is
 
@@ -28,8 +28,10 @@ scripts/                cross-compile environment, build and verify scripts (fro
 CHANGELOG.md            what is in the published APK
 ```
 
-The Android layer is not a reimplementation. It is a shell crate that fills the same `Services`
-struct the desktop and web shells fill, so the real engine and the real egui UI run unchanged.
+The Android layer is not a reimplementation. It is a shell crate that supplies the same pieces the
+ desktop shell does — `Services`, the `craft::host::Host` with an in-app `Files` picker and a text
+ clipboard, and the craft-ui runtime `embed::install` — so the real engine and the real egui UI run
+ unchanged.
 
 ## Build it
 
@@ -39,7 +41,7 @@ JDK 21, and `cargo install cargo-apk --version 0.10.0`.
 ```bash
 git clone https://github.com/storytold/wordcraft.git
 cd wordcraft
-git fetch --depth 1 origin 079f478b
+git fetch --depth 1 origin 72798d3d
 git checkout FETCH_HEAD                        # the exact commit this port targets
 git apply -3 /path/to/0001-wordcraft-android-port.patch
 cp -r /path/to/wordcraft-android/apps/wordcraft-android apps/
@@ -73,7 +75,7 @@ remain as the Windows/MSYS environment the first releases were built in.
 ## Install
 
 ```bash
-adb install -r wordcraft-0.5.0-arm64-v8a-v4.apk
+adb install -r wordcraft-0.20.0-arm64-v8a-20261204.apk
 ```
 or copy the APK to the device and open it (installing from unknown sources must be allowed).
 
@@ -89,7 +91,7 @@ A tick means the check was *run*, not inferred; the wording says how far it goes
 
 | Claim | How it was checked | Result |
 |---|---|---|
-| `patches/…patch` applies to a clean checkout of the pin | fresh `git init` + `git fetch --depth 1 origin 079f478b` + `git apply --check` | ✅ applies cleanly |
+| `patches/…patch` applies to a clean checkout of the pin | fresh `git init` + `git fetch --depth 1 origin 72798d3d` + `git apply --check` | ✅ applies cleanly |
 | The assembled tree equals the tree the APK was built from | file-by-file SHA-256 (line endings normalised) over every patched file and every file of the port crate | ✅ 12 files identical, none differing |
 | The port crate compiles for Android | `cargo check -p wordcraft-android --target aarch64-linux-android`, run in a tree assembled from scratch (fresh `git fetch` of the pin, patch applied, port crate copied in) | ✅ exit 0 |
 | The port crate's own tests | `cargo test -p wordcraft-android` in the freshly assembled tree | ✅ 16/16 pass |
