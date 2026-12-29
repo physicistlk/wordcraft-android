@@ -1,22 +1,22 @@
 diff --git a/Cargo.lock b/Cargo.lock
-index 28028e42..9de6345c 100644
+index 1cf2ba33b..d4621f513 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
-@@ -8978,7 +8978,6 @@ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
+@@ -8788,7 +8788,6 @@ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
  [[package]]
  name = "winit"
  version = "0.30.13"
--source = "git+https://github.com/storytold/winit.git?rev=3fd7ae64762f82a73b78bd24f453f82c4291067d#3fd7ae64762f82a73b78bd24f453f82c4291067d"
+-source = "git+https://github.com/storytold/winit.git?rev=60d49bec0ab21a0f085dd0f89587771d42fdeda4#60d49bec0ab21a0f085dd0f89587771d42fdeda4"
  dependencies = [
   "ahash",
   "android-activity",
-@@ -9143,6 +9142,22 @@ dependencies = [
+@@ -8948,6 +8947,22 @@ dependencies = [
   "xkbcommon-dl",
  ]
  
 +[[package]]
 +name = "wordcraft-android"
-+version = "0.20.0"
++version = "0.22.0"
 +dependencies = [
 + "craft",
 + "eframe",
@@ -32,23 +32,23 @@ index 28028e42..9de6345c 100644
 +
  [[package]]
  name = "wordcraft-cli"
- version = "0.20.0"
+ version = "0.22.0"
 diff --git a/Cargo.toml b/Cargo.toml
-index 908f20bb..ceb3b64e 100644
+index d65b9a698..cad247793 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -196,5 +196,5 @@ egui_system_font_provider = { git = "https://github.com/storytold/egui.git", rev
- eframe = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
- egui_demo_lib = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
- egui_inspection = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
--winit = { git = "https://github.com/storytold/winit.git", rev = "3fd7ae64762f82a73b78bd24f453f82c4291067d" }
+@@ -205,5 +205,5 @@ egui_system_font_provider = { git = "https://github.com/storytold/egui.git", rev
+ eframe = { git = "https://github.com/storytold/egui.git", rev = "dab3e05b3ee4636814834c5d846e12ebcf133dc6" }
+ egui_demo_lib = { git = "https://github.com/storytold/egui.git", rev = "dab3e05b3ee4636814834c5d846e12ebcf133dc6" }
+ egui_inspection = { git = "https://github.com/storytold/egui.git", rev = "dab3e05b3ee4636814834c5d846e12ebcf133dc6" }
+-winit = { git = "https://github.com/storytold/winit.git", rev = "60d49bec0ab21a0f085dd0f89587771d42fdeda4" }
 +winit = { path = "vendor/winit" }
  
 diff --git a/crates/ui-egui/Cargo.toml b/crates/ui-egui/Cargo.toml
-index 81bca12f..6f74c2e3 100644
+index 3a71b1dd5..4a156930c 100644
 --- a/crates/ui-egui/Cargo.toml
 +++ b/crates/ui-egui/Cargo.toml
-@@ -50,8 +50,13 @@ zbus = "=5.19.0"
+@@ -54,8 +54,13 @@ zbus = "=5.19.0"
  # Comment times in the user's own time zone (`local_time.rs`); the web app asks the browser.
  [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
  chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
@@ -65,10 +65,10 @@ index 81bca12f..6f74c2e3 100644
  [target.'cfg(target_arch = "wasm32")'.dependencies]
  # The browser clock (`SystemTime::now()`/`Instant::now()` panic on wasm32).
 diff --git a/crates/ui-egui/src/file_dialogs.rs b/crates/ui-egui/src/file_dialogs.rs
-index 1bd44fc7..5938c8e5 100644
+index dd9096da5..13b217593 100644
 --- a/crates/ui-egui/src/file_dialogs.rs
 +++ b/crates/ui-egui/src/file_dialogs.rs
-@@ -142,9 +142,9 @@ impl WordApp {
+@@ -278,9 +278,9 @@ impl WordApp {
          match picked {
              Picked::Cancelled => Some(self.finish_pick(d.after, None)),
              Picked::Unavailable(cause) => {

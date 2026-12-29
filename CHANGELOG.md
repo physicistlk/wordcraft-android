@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026-12-27 — Upstream 0.22.0
+
+| | |
+|---|---|
+| APK | `wordcraft-0.22.0-arm64-v8a-20261227.apk` — sha256 `c938be83e23b3a2d5855523d05ba679bca40acd28e20c795c94e96f75d6ca0fe` (76.3 MiB, built 2026-12-27, locally signed) |
+| Upstream pin | `e059dd7ec2d5477a367195d7789ad085a39a8368` — tag `v0.22.0` |
+| Package | `ai.storyteller.wordcraft` — versionName `0.22.0`, versionCode `16782848`, minSdk 26, targetSdk 35 |
+| ABI | `arm64-v8a` only |
+| ELF page alignment | `0x4000` (16 KB) — Android 16 compatible |
+
+### Changed
+- Re-ported to upstream `0.22.0` (source-only); the port crate `apps/wordcraft-android/` and
+  `vendor/` are carried over verbatim because the craft runtime, `Host::builder`, `Files`,
+  `ClipboardBackend`, `embed::install`/`before_input`/`logic`/`before_ui` and `WordApp` APIs they
+  call are unchanged. No cargo commands were run in this step.
+- The regenerated 4-file patch updates `Cargo.toml` and `Cargo.lock` (`winit` from `vendor/winit`,
+  `wordcraft-android` 0.22.0) and keeps the 0.20.0 Android `rfd` fix in `crates/ui-egui/Cargo.toml`
+  and `src/file_dialogs.rs`: `craft`'s `dialogs` feature still depends on `rfd` 0.17 unconditionally,
+  which has no Android backend.
+
+### Verified
+- `git apply --check` of the regenerated patch against a pristine `git archive e059dd7...` tree
+  plus this repository's `apps/wordcraft-android/` and `vendor/` exits 0.
+- Build, APK signing and device verification are pending.
+
 ## 2026-12-04 — Upstream 0.20.0 (craft framework)
 
 | | |

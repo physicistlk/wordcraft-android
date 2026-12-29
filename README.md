@@ -6,10 +6,10 @@ and egui interface, packaged as a NativeActivity APK for sideloading on arm64 de
 | | |
 |---|---|
 | Upstream project | [`storytold/wordcraft`](https://github.com/storytold/wordcraft) — Apache-2.0 OR MIT |
-| Pinned commit | `72798d3d` (upstream version `0.20.0`) |
+| Pinned commit | `e059dd7ec2d5477a367195d7789ad085a39a8368` (upstream version `0.22.0`) |
 | Android package | `ai.storyteller.wordcraft` |
-| Published APK | `wordcraft-0.20.0-arm64-v8a-20261204.apk` — 68.2 MiB, arm64-v8a, signed with a local test key (release **v0.20.0**, 2026-12-04) |
-| APK sha256 | `5080cc5b4015826ff6c29bd80db2d24e3959cb42e7d57ff06843e8ae3cb0f303` |
+| Published APK | `wordcraft-0.22.0-arm64-v8a-20261227.apk` — 76.3 MiB, arm64-v8a, signed (2026-12-27) |
+| APK sha256 | `c938be83e23b3a2d5855523d05ba679bca40acd28e20c795c94e96f75d6ca0fe` |
 | Upstream files changed | 4 tracked files — `Cargo.toml` (winit from the vendor directory), `Cargo.lock`, and in `crates/ui-egui/`: `Cargo.toml` and `src/file_dialogs.rs` (keep `rfd` off Android) — plus `apps/wordcraft-android/` and the whole `vendor/winit/` tree, which are shipped as directories rather than in the patch. See [`patches/`](patches/) |
 | Vendored crates | `vendor/winit/` — the pinned upstream fork plus the Android wheel/hover and physical-mouse fixes, copied in with the crate |
 | New port crate | `apps/wordcraft-android/` — 2,534 lines of Rust in 8 files plus resources |
@@ -41,7 +41,7 @@ JDK 21, and `cargo install cargo-apk --version 0.10.0`.
 ```bash
 git clone https://github.com/storytold/wordcraft.git
 cd wordcraft
-git fetch --depth 1 origin 72798d3d
+git fetch --depth 1 origin e059dd7ec2d5477a367195d7789ad085a39a8368
 git checkout FETCH_HEAD                        # the exact commit this port targets
 git apply -3 /path/to/0001-wordcraft-android-port.patch
 cp -r /path/to/wordcraft-android/apps/wordcraft-android apps/
